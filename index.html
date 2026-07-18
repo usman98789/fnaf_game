@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
+<title>STAY — an unofficial fan game inspired by Obsession (2025)</title>
+<style>
+  :root { --amber: #e8b56b; --blood: #8a1f1f; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden;
+    font-family: 'Courier New', monospace; color: #cfc4b0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #game.retro { image-rendering: pixelated; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+  #vignette { background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%); }
+  #grain { opacity: 0.07; mix-blend-mode: overlay; }
+  #dim { background: #000; opacity: 0; transition: opacity 0.4s; }
+  #fade { background: #000; opacity: 1; }
+  #hud { display: none; }
+  #reticle { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px;
+    margin: -1px 0 0 -1px; background: rgba(255,255,255,0.5); border-radius: 50%; }
+  #noisering { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px;
+    margin: -13px 0 0 -13px; border: 2px solid rgba(255,120,80,0.0); border-radius: 50%; }
+  #prompt { position: absolute; left: 50%; top: 56%; transform: translateX(-50%);
+    font-size: 15px; letter-spacing: 1px; text-shadow: 0 0 6px #000; }
+  #holdbar { position: absolute; left: 50%; top: 61%; transform: translateX(-50%);
+    width: 120px; height: 5px; background: rgba(255,255,255,0.15); display: none; }
+  #holdfill { width: 0%; height: 100%; background: var(--amber); }
+  #objective { position: absolute; top: 24px; left: 50%; transform: translateX(-50%);
+    font-size: 14px; letter-spacing: 1px; color: #b8a888; opacity: 0; transition: opacity 1s;
+    text-shadow: 0 0 8px #000; text-align: center; }
+  #subtitles { position: absolute; bottom: 9%; left: 50%; transform: translateX(-50%);
+    width: 72%; text-align: center; font-size: 17px; line-height: 1.5;
+    text-shadow: 0 1px 3px #000, 0 0 12px #000; }
+  #subtitles .who { color: #9b8f79; font-size: 13px; letter-spacing: 2px; }
+  #subtitles .nikki { color: #e5b8c4; font-style: italic; }
+  #subtitles .rep { color: #9fb8c8; }
+  #subtitles .bear { color: #cfc4b0; }
+  #subtitles .note { color: #d8ccae; }
+  .screen { position: absolute; inset: 0; background: #060504; display: none;
+    align-items: center; justify-content: center; flex-direction: column; text-align: center;
+    pointer-events: auto; }
+  .screen.on { display: flex; }
+  h1 { font-size: 64px; letter-spacing: 18px; color: var(--amber); font-weight: normal; }
+  .sub { margin-top: 10px; font-size: 13px; color: #7d7460; letter-spacing: 2px; }
+  .menu-items { margin-top: 48px; display: flex; flex-direction: column; gap: 14px; }
+  .mi { font-size: 18px; letter-spacing: 4px; color: #a99e88; cursor: pointer; background: none;
+    border: none; font-family: inherit; padding: 6px 18px; }
+  .mi:hover, .mi:focus { color: var(--amber); outline: none; }
+  .mi[disabled] { color: #4a4438; cursor: default; }
+  .cardtext { max-width: 640px; font-size: 15px; line-height: 1.9; color: #b0a58e; padding: 24px; }
+  .cardtext strong { color: #d8ccae; }
+  .warnhead { font-size: 22px; letter-spacing: 6px; color: var(--blood); margin-bottom: 18px; }
+  #nightcard .nname { font-size: 34px; letter-spacing: 10px; color: #cfc4b0; }
+  #nightcard .nnum { font-size: 14px; letter-spacing: 4px; color: #7d7460; margin-bottom: 16px; }
+  #failcard .ftext { font-size: 20px; letter-spacing: 2px; color: var(--blood); font-style: italic; }
+  #closeup { pointer-events: none; opacity: 0; }
+  #closeup canvas { width: 100%; height: 100%; object-fit: cover; }
+  #overlaypanel { position: absolute; inset: 8% 18%; background: rgba(8,6,5,0.96);
+    border: 1px solid #3a332a; display: none; padding: 28px 34px; overflow: hidden;
+    flex-direction: column; pointer-events: auto; }
+  #overlaypanel.on { display: flex; }
+  #overlaypanel h2 { font-size: 15px; letter-spacing: 4px; color: #8d8266; margin-bottom: 16px;
+    font-weight: normal; }
+  #overlaybody { flex: 1; overflow-y: auto; font-size: 15px; line-height: 1.8; white-space: pre-wrap; }
+  #overlaybody .msg { margin: 8px 0; max-width: 78%; padding: 8px 12px; border-radius: 8px; }
+  #overlaybody .them { background: #1d1a15; color: #b8ad94; }
+  #overlaybody .me { background: #2a2417; color: #d8ccae; margin-left: auto; }
+  #overlaybody .meta { font-size: 11px; color: #6b6250; letter-spacing: 1px; margin-top: 14px; }
+  #overlayhint { margin-top: 14px; font-size: 12px; color: #6b6250; letter-spacing: 2px; }
+  #battery { color: var(--blood); font-size: 12px; letter-spacing: 2px; display: none; }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: #3a332a; }
+  .settingrow { display: flex; justify-content: space-between; width: 420px; font-size: 14px;
+    letter-spacing: 1px; padding: 7px 0; color: #a99e88; }
+  .settingrow .val { color: var(--amber); cursor: pointer; }
+  #creditsroll { font-size: 15px; line-height: 2.4; letter-spacing: 2px; color: #8d8266; }
+  #gallerybody { max-width: 700px; max-height: 60vh; overflow-y: auto; text-align: left;
+    font-size: 14px; line-height: 1.9; }
+  .pol { border: 1px solid #3a332a; padding: 14px 18px; margin: 12px 0; background: #0d0b09; }
+  .pol .pn { color: #7d7460; font-size: 11px; letter-spacing: 2px; }
+  .pol .pb { color: #e5b8c4; font-style: italic; margin-top: 6px; }
+  .pol.locked .pb { color: #4a4438; font-style: normal; }
+  .backbtn { margin-top: 26px; }
+</style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="grain" class="layer"></div>
+  <div id="vignette" class="layer"></div>
+  <div id="dim" class="layer"></div>
+  <div id="closeup" class="layer"><canvas id="closeupcanvas"></canvas></div>
+
+  <div id="hud" class="layer">
+    <div id="reticle"></div>
+    <div id="noisering"></div>
+    <div id="prompt"></div>
+    <div id="holdbar"><div id="holdfill"></div></div>
+    <div id="objective"></div>
+  </div>
+  <div id="subtitles" class="layer"></div>
+
+  <div id="overlaypanel">
+    <h2 id="overlaytitle">PHONE</h2>
+    <div id="battery">BATTERY LOW</div>
+    <div id="overlaybody"></div>
+    <div id="overlayhint">[TAB] CLOSE &nbsp; [W/S] SCROLL</div>
+  </div>
+
+  <div id="warning" class="screen">
+    <div class="warnhead">CONTENT WARNING</div>
+    <div class="cardtext">
+      This game contains <strong>intense horror themes</strong>; stalking and coercive control;
+      animal death (depicted, non-graphic) and implied harm to an animal's remains; blood;
+      self-harm (aftermath only); <strong>a sequence depicting suicide by overdose, partially
+      player-controlled</strong> — a skip option is offered in chapter 5 and in settings; and
+      loss of player control.<br/><br/>
+      If you or someone you know is struggling: call or text <strong>988</strong> (US) or your
+      local crisis line.<br/><br/>
+      An unofficial, non-commercial fan game inspired by <em>Obsession</em> (2025), written and
+      directed by Curry Barker. Not affiliated. Support the film.
+    </div>
+    <div class="menu-items"><button class="mi" id="warnok">I UNDERSTAND</button></div>
+  </div>
+
+  <div id="menu" class="screen">
+    <h1>STAY</h1>
+    <div class="sub">an unofficial fan game inspired by OBSESSION (2025)</div>
+    <div class="menu-items">
+      <button class="mi" id="mi-continue" style="display:none">CONTINUE</button>
+      <button class="mi" id="mi-new">NEW GAME</button>
+      <button class="mi" id="mi-night" style="display:none">NIGHT SELECT</button>
+      <button class="mi" id="mi-gallery">HER SIDE</button>
+      <button class="mi" id="mi-settings">SETTINGS</button>
+    </div>
+  </div>
+
+  <div id="nightselect" class="screen">
+    <div class="warnhead" style="color:#8d8266">NIGHT SELECT</div>
+    <div class="menu-items" id="nightlist"></div>
+    <button class="mi backbtn" id="ns-back">BACK</button>
+  </div>
+
+  <div id="gallery" class="screen">
+    <div class="warnhead" style="color:#e5b8c4">HER SIDE</div>
+    <div id="gallerybody"></div>
+    <button class="mi backbtn" id="g-back">BACK</button>
+  </div>
+
+  <div id="settings" class="screen">
+    <div class="warnhead" style="color:#8d8266">SETTINGS</div>
+    <div id="settingsbody"></div>
+    <button class="mi backbtn" id="s-back">BACK</button>
+  </div>
+
+  <div id="pause" class="screen" style="background:rgba(4,3,2,0.88)">
+    <div class="warnhead" style="color:#8d8266">PAUSED</div>
+    <div id="pauseobjective" class="sub" style="margin-bottom:8px"></div>
+    <div class="menu-items">
+      <button class="mi" id="p-resume">RESUME</button>
+      <button class="mi" id="p-settings">SETTINGS</button>
+      <button class="mi" id="p-quit">QUIT TO MENU</button>
+    </div>
+  </div>
+
+  <div id="nightcard" class="screen">
+    <div class="nnum" id="nc-num"></div>
+    <div class="nname" id="nc-name"></div>
+    <div class="sub" id="nc-note" style="max-width:520px; line-height:1.8"></div>
+  </div>
+
+  <div id="failcard" class="screen">
+    <div class="ftext" id="failtext"></div>
+    <div class="sub" style="margin-top:26px">retrying…</div>
+  </div>
+
+  <div id="credits" class="screen">
+    <div id="creditsroll"></div>
+  </div>
+
+  <div id="fade" class="layer"></div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
